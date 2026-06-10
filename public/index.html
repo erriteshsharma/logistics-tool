@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Logistics Analytics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #ffffff;
+  --bg2: #f5f5f4;
+  --bg3: #eeecea;
+  --text: #1a1a18;
+  --text2: #6b6b67;
+  --text3: #9b9b97;
+  --border: rgba(0,0,0,0.11);
+  --border2: rgba(0,0,0,0.20);
+  --radius: 10px;
+  --radius-lg: 14px;
+  --blue: #378ADD;
+  --green: #1D9E75;
+  --red: #E24B4A;
+  --amber: #BA7517;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1c1a; --bg2: #252523; --bg3: #2a2a27;
+    --text: #f0efe9; --text2: #a0a09a; --text3: #6a6a65;
+    --border: rgba(255,255,255,0.11); --border2: rgba(255,255,255,0.20);
+  }
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg3);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 32px 16px;
+}
+
+.app { max-width: 900px; margin: 0 auto; }
+
+/* ── Header ── */
+.header { margin-bottom: 24px; }
+.header h1 { font-size: 22px; font-weight: 600; margin-bottom: 5px; letter-spacing: -0.3px; }
+.header p { font-size: 14px; color: var(--text2); }
+
+/* ── Status pill ── */
+.status-bar {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 16px;
+  background: var(--bg2);
+  border: 0.5px solid var(--border);
+  border-radius: 30px;
+  margin-bottom: 24px;
+  font-size: 13px; color: var(--text2);
+}
+.dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; transition: background 0.3s; }
+.dot.green { background: var(--green); box-shadow: 0 0 0 3px rgba(29,158,117,0.18); }
+.dot.red   { background: var(--red);   box-shadow: 0 0 0 3px rgba(226,75,74,0.18); }
+.dot.gray  { background: var(--text3); }
+
+/* ── Card ── */
+.card {
+  background: var(--bg);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px 28px;
+  margin-bottom: 16px;
+}
+
+/* ── Drop zone ── */
+.drop-zone {
+  border: 1.5px dashed var(--border2);
+  border-radius: var(--radius-lg);
+  padding: 52px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  user-select: none;
+}
+.drop-zone:hover, .drop-zone.drag-over {
+  background: var(--bg2); border-color: var(--blue);
+}
+.drop-zone input { display: none; }
+.drop-icon { font-size: 40px; display: block; margin-bottom: 14px; }
+.drop-zone h3 { font-size: 17px; font-weight: 500; margin-bottom: 6px; }
+.drop-zone p  { font-size: 13px; color: var(--text2); }
+
+/* ── File bar ── */
+.file-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-bottom: 18px; margin-bottom: 20px;
+  border-bottom: 0.5px solid var(--border);
+}
+.file-info { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.file-meta { font-weight: 400; color: var(--text2); font-size: 13px; }
+.reset-btn {
+  font-size: 13px; color: var(--text2); background: none; border: none;
+  cursor: pointer; padding: 5px 10px; border-radius: 8px; transition: background 0.12s;
+}
+.reset-btn:hover { background: var(--bg2); }
+
+/* ── Metric cards ── */
+.metrics-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+.metric-card {
+  background: var(--bg2); border-radius: var(--radius);
+  padding: 14px 18px; flex: 1; min-width: 130px;
+}
+.metric-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text3); margin-bottom: 6px; }
+.metric-val   { font-size: 26px; font-weight: 600; color: var(--text); line-height: 1; }
+
+/* ── Suggestion chips ── */
+.section-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text3); margin-bottom: 10px; }
+.suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.chip {
+  padding: 7px 15px; border: 0.5px solid var(--border2); border-radius: 20px;
+  font-size: 13px; color: var(--text2); cursor: pointer; background: var(--bg);
+  transition: all 0.12s;
+}
+.chip:hover { border-color: var(--blue); color: var(--blue); background: var(--bg2); }
+
+/* ── Ask bar ── */
+.ask-bar { display: flex; gap: 10px; align-items: stretch; margin-bottom: 28px; }
+.ask-input {
+  flex: 1; padding: 12px 16px;
+  border: 0.5px solid var(--border2); border-radius: var(--radius);
+  background: var(--bg2); color: var(--text); font-size: 15px; outline: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+.ask-input:focus { border-color: var(--blue); background: var(--bg); }
+.ask-input::placeholder { color: var(--text3); }
+.ask-btn {
+  padding: 12px 24px; border: none; border-radius: var(--radius);
+  background: var(--text); color: var(--bg);
+  font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap;
+  transition: opacity 0.15s, transform 0.1s;
+}
+.ask-btn:hover:not(:disabled) { opacity: 0.85; transform: translateY(-1px); }
+.ask-btn:active:not(:disabled) { transform: translateY(0); }
+.ask-btn:disabled { opacity: 0.35; cursor: default; transform: none; }
+
+/* ── History tabs ── */
+.history-bar {
+  display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 20px;
+}
+.history-tab {
+  padding: 5px 12px; border: 0.5px solid var(--border); border-radius: 8px;
+  font-size: 12px; color: var(--text2); cursor: pointer; background: var(--bg2);
+  transition: all 0.12s; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.history-tab:hover { border-color: var(--blue); color: var(--blue); }
+.history-tab.active { border-color: var(--blue); color: var(--blue); background: rgba(55,138,221,0.08); }
+
+/* ── Results ── */
+.result-section { animation: fadeIn 0.2s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.result-q    { font-size: 12px; color: var(--text3); margin-bottom: 8px; }
+.result-ans  { font-size: 15px; line-height: 1.7; margin-bottom: 22px; color: var(--text); }
+.chart-title { font-size: 13px; font-weight: 500; color: var(--text2); margin-bottom: 12px; }
+.legend-box  { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 12px; font-size: 12px; color: var(--text2); }
+.legend-item { display: flex; align-items: center; gap: 5px; }
+.legend-dot  { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.chart-wrap  { position: relative; width: 100%; }
+
+/* ── Table ── */
+.table-wrap { border: 0.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; overflow-x: auto; margin-top: 4px; }
+.result-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.result-table th {
+  text-align: left; padding: 10px 16px; font-size: 11px; font-weight: 500; letter-spacing: 0.4px;
+  text-transform: uppercase; color: var(--text3); background: var(--bg2);
+  border-bottom: 0.5px solid var(--border);
+}
+.result-table td { padding: 11px 16px; border-bottom: 0.5px solid var(--border); color: var(--text); }
+.result-table tr:last-child td { border-bottom: none; }
+.result-table tbody tr:hover { background: var(--bg2); }
+
+.badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+.badge-delayed  { background: #FCEBEB; color: #A32D2D; }
+.badge-failed   { background: #FCEBEB; color: #A32D2D; }
+.badge-on_time  { background: #EAF3DE; color: #3B6D11; }
+.badge-delivered{ background: #EAF3DE; color: #3B6D11; }
+@media (prefers-color-scheme: dark) {
+  .badge-delayed, .badge-failed   { background: #2e1010; color: #f07070; }
+  .badge-on_time, .badge-delivered{ background: #1a2e10; color: #7fc456; }
+}
+
+/* ── Loader ── */
+.loader { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text2); padding: 24px 0; }
+.spinner {
+  width: 20px; height: 20px; border: 2px solid var(--border2);
+  border-top-color: var(--blue); border-radius: 50%;
+  animation: spin 0.75s linear infinite; flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Error ── */
+.error-box {
+  padding: 14px 16px; border-radius: var(--radius);
+  background: #FCEBEB; border: 0.5px solid rgba(226,75,74,0.3);
+  color: #A32D2D; font-size: 14px; margin-top: 4px;
+}
+@media (prefers-color-scheme: dark) {
+  .error-box { background: #2e1010; border-color: rgba(226,75,74,0.25); color: #f07070; }
+}
+
+/* ── Divider ── */
+.divider { height: 0.5px; background: var(--border); margin: 24px 0; }
+
+@media (max-width: 600px) {
+  .card { padding: 18px 16px; }
+  .ask-bar { flex-direction: column; }
+  .ask-btn { width: 100%; text-align: center; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>📦 Logistics Shipment Analytics</h1>
+    <p>Upload a CSV, ask questions in plain English, get charts and tables instantly.</p>
+  </div>
+
+  <!-- Server status -->
+  <div class="status-bar">
+    <span class="dot gray" id="status-dot"></span>
+    <span id="status-text">Connecting to server…</span>
+  </div>
+
+  <!-- Upload section -->
+  <div id="upload-section">
+    <div class="card" style="padding: 0;">
+      <div class="drop-zone" id="drop-zone"
+        onclick="document.getElementById('csv-file').click()"
+        ondragover="event.preventDefault(); this.classList.add('drag-over')"
+        ondragleave="this.classList.remove('drag-over')"
+        ondrop="handleDrop(event)">
+        <input type="file" id="csv-file" accept=".csv" onchange="handleFile(this.files[0])">
+        <span class="drop-icon">📂</span>
+        <h3>Drop your shipment CSV here</h3>
+        <p>or click to browse — any column structure works</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Analytics section (shown after upload) -->
+  <div id="main-section" style="display:none;">
+    <div class="card">
+
+      <!-- File info -->
+      <div class="file-bar">
+        <div class="file-info">
+          📄 <span id="file-name"></span>
+          <span class="file-meta" id="row-count"></span>
+        </div>
+        <button class="reset-btn" onclick="resetTool()">↺ Load new file</button>
+      </div>
+
+      <!-- Summary metrics -->
+      <div class="metrics-row" id="summary-cards"></div>
+
+      <!-- Suggestions -->
+      <p class="section-label">Suggested questions</p>
+      <div class="suggestions" id="suggestions"></div>
+
+      <!-- Ask input -->
+      <div class="ask-bar">
+        <input type="text" id="ask-input" class="ask-input"
+          placeholder="Ask anything about your shipment data…"
+          onkeydown="if(event.key==='Enter') askQuestion()">
+        <button id="ask-btn" class="ask-btn" onclick="askQuestion()">Ask →</button>
+      </div>
+
+      <!-- Query history -->
+      <div id="history-container" style="display:none;">
+        <p class="section-label">Recent queries</p>
+        <div class="history-bar" id="history-bar"></div>
+        <div class="divider"></div>
+      </div>
+
+      <!-- Result -->
+      <div id="result-area"></div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+'use strict';
+
+// ── State ────────────────────────────────────────────────────────────────────
+let csvData = [], csvHeaders = [], fileName = '';
+let currentChart = null;
+let queryHistory = []; // [{question, result}]
+let activeHistoryIndex = -1;
+
+// ── Server health ────────────────────────────────────────────────────────────
+async function checkHealth() {
+  const dot = document.getElementById('status-dot');
+  const txt = document.getElementById('status-text');
+  try {
+    const res = await fetch('/api/health');
+    const data = await res.json();
+    if (data.apiKeyConfigured) {
+      dot.className = 'dot green';
+      txt.textContent = 'Server running · Claude API ready';
+    } else {
+      dot.className = 'dot red';
+      txt.textContent = 'Server running · Add ANTHROPIC_API_KEY to your .env file';
+    }
+  } catch {
+    dot.className = 'dot red';
+    txt.textContent = 'Cannot reach server — run: npm start';
+  }
+}
+
+checkHealth();
+
+// ── File handling ─────────────────────────────────────────────────────────────
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file?.name.endsWith('.csv')) handleFile(file);
+}
+
+function handleFile(file) {
+  if (!file) return;
+  fileName = file.name;
+  const reader = new FileReader();
+  reader.onload = e => parseCSV(e.target.result);
+  reader.readAsText(file);
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split('\n').filter(l => l.trim());
+  if (lines.length < 2) return alert('CSV appears empty or has no data rows.');
+
+  csvHeaders = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+  csvData = lines.slice(1).map(line => {
+    const vals = line.split(',').map(v => v.trim().replace(/^"|"$/g, ''));
+    const obj = {};
+    csvHeaders.forEach((h, i) => {
+      const raw = vals[i] ?? '';
+      obj[h] = (!isNaN(raw) && raw !== '') ? Number(raw) : raw;
+    });
+    return obj;
+  }).filter(r => Object.values(r).some(v => v !== ''));
+
+  queryHistory = [];
+  activeHistoryIndex = -1;
+  showMainSection();
+}
+
+// ── Main section ──────────────────────────────────────────────────────────────
+function showMainSection() {
+  document.getElementById('upload-section').style.display = 'none';
+  document.getElementById('main-section').style.display = 'block';
+  document.getElementById('file-name').textContent = fileName;
+  document.getElementById('row-count').textContent = `· ${csvData.length} rows · ${csvHeaders.length} columns`;
+  buildMetrics();
+  buildSuggestions();
+}
+
+function buildMetrics() {
+  const numCols = csvHeaders.filter(h => typeof csvData[0][h] === 'number');
+  let html = `
+    <div class="metric-card">
+      <p class="metric-label">Total shipments</p>
+      <p class="metric-val">${csvData.length.toLocaleString()}</p>
+    </div>`;
+
+  numCols.slice(0, 2).forEach(col => {
+    const sum = csvData.reduce((a, r) => a + (r[col] || 0), 0);
+    const avg = sum / csvData.length;
+    const display = Number.isInteger(avg) ? avg.toFixed(0) : avg.toFixed(1);
+    html += `
+      <div class="metric-card">
+        <p class="metric-label">Avg ${col}</p>
+        <p class="metric-val">${Number(display).toLocaleString()}</p>
+      </div>`;
+  });
+
+  if (csvHeaders.includes('status')) {
+    const delayed = csvData.filter(r => String(r.status).toLowerCase().includes('delay')).length;
+    const pct = Math.round(delayed / csvData.length * 100);
+    html += `
+      <div class="metric-card">
+        <p class="metric-label">Delay rate</p>
+        <p class="metric-val" style="color:${pct > 40 ? 'var(--red)' : 'var(--text)'}">${pct}%</p>
+      </div>`;
+  }
+
+  if (csvHeaders.includes('carrier')) {
+    const carriers = [...new Set(csvData.map(r => r.carrier))];
+    html += `
+      <div class="metric-card">
+        <p class="metric-label">Carriers</p>
+        <p class="metric-val">${carriers.length}</p>
+      </div>`;
+  }
+
+  document.getElementById('summary-cards').innerHTML = html;
+}
+
+function buildSuggestions() {
+  const numCols = csvHeaders.filter(h => typeof csvData[0][h] === 'number');
+  const catCols = csvHeaders.filter(h => typeof csvData[0][h] === 'string');
+  const s = [];
+
+  if (catCols[0] && numCols[0]) {
+    s.push(`Which ${catCols[0]} had the most delays?`);
+    s.push(`Average ${numCols[0]} by ${catCols[0]}`);
+  }
+  if (csvHeaders.includes('status'))  s.push('On-time vs delayed breakdown');
+  if (csvHeaders.includes('date'))    s.push('Delay trend over time');
+  if (csvHeaders.includes('carrier')) s.push('Which carrier has the worst delay rate?');
+  if (numCols.length >= 2)            s.push(`Total ${numCols[0]} by ${catCols[0] || 'category'}`);
+  s.push('Show top 5 most expensive routes');
+
+  window._suggestions = s.slice(0, 6);
+  document.getElementById('suggestions').innerHTML = window._suggestions.map((q, i) =>
+    `<span class="chip" onclick="setAndAsk(${i})">${q}</span>`
+  ).join('');
+}
+
+function setAndAsk(i) {
+  document.getElementById('ask-input').value = window._suggestions[i];
+  askQuestion();
+}
+
+function resetTool() {
+  csvData = []; csvHeaders = []; fileName = '';
+  queryHistory = []; activeHistoryIndex = -1;
+  document.getElementById('upload-section').style.display = 'block';
+  document.getElementById('main-section').style.display = 'none';
+  document.getElementById('result-area').innerHTML = '';
+  document.getElementById('csv-file').value = '';
+  document.getElementById('history-container').style.display = 'none';
+  if (currentChart) { currentChart.destroy(); currentChart = null; }
+}
+
+// ── Query ─────────────────────────────────────────────────────────────────────
+async function askQuestion() {
+  const q = document.getElementById('ask-input').value.trim();
+  if (!q || !csvData.length) return;
+
+  const btn = document.getElementById('ask-btn');
+  btn.disabled = true;
+
+  const area = document.getElementById('result-area');
+  area.innerHTML = `<div class="loader"><div class="spinner"></div>Analyzing ${csvData.length} rows…</div>`;
+  if (currentChart) { currentChart.destroy(); currentChart = null; }
+
+  const csvText = [
+    csvHeaders.join(','),
+    ...csvData.map(r => csvHeaders.map(h => r[h]).join(','))
+  ].join('\n');
+
+  try {
+    const res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: q, csvText, rowCount: csvData.length })
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Server error ${res.status}`);
+
+    // Save to history
+    queryHistory.unshift({ question: q, result: data });
+    if (queryHistory.length > 8) queryHistory.pop();
+    activeHistoryIndex = 0;
+    updateHistoryBar();
+
+    renderResult(data, q);
+    document.getElementById('ask-input').value = '';
+
+  } catch (err) {
+    area.innerHTML = `<div class="error-box">⚠️ ${err.message}</div>`;
+  }
+
+  btn.disabled = false;
+}
+
+// ── History bar ───────────────────────────────────────────────────────────────
+function updateHistoryBar() {
+  if (queryHistory.length === 0) {
+    document.getElementById('history-container').style.display = 'none';
+    return;
+  }
+  document.getElementById('history-container').style.display = 'block';
+  document.getElementById('history-bar').innerHTML = queryHistory.map((item, i) => {
+    const active = i === activeHistoryIndex ? 'active' : '';
+    const label = item.question.length > 30 ? item.question.slice(0, 30) + '…' : item.question;
+    return `<span class="history-tab ${active}" onclick="loadHistory(${i})">${label}</span>`;
+  }).join('');
+}
+
+function loadHistory(index) {
+  activeHistoryIndex = index;
+  updateHistoryBar();
+  if (currentChart) { currentChart.destroy(); currentChart = null; }
+  const item = queryHistory[index];
+  renderResult(item.result, item.question);
+}
+
+// ── Render result ─────────────────────────────────────────────────────────────
+function renderResult(parsed, question) {
+  const area = document.getElementById('result-area');
+
+  let html = `<div class="result-section">`;
+  html += `<p class="result-q">❓ ${question}</p>`;
+  html += `<p class="result-ans">${parsed.answer}</p>`;
+
+  // Single metric
+  if (parsed.vizType === 'number' && parsed.metric) {
+    html += `<div class="metric-card" style="display:inline-block;min-width:180px;margin-top:4px;">
+      <p class="metric-label">${parsed.metric.label}</p>
+      <p class="metric-val">${parsed.metric.value}</p>
+    </div>`;
+  }
+
+  // Table
+  if (parsed.vizType === 'table' && parsed.tableData?.length) {
+    const cols = Object.keys(parsed.tableData[0]);
+    html += `<div class="table-wrap"><table class="result-table">
+      <thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+      <tbody>`;
+    parsed.tableData.forEach(row => {
+      html += `<tr>${cols.map(c => {
+        const v = String(row[c] ?? '');
+        const key = v.toLowerCase().replace(/\s+/g, '_');
+        return ['delayed','on_time','failed','delivered'].includes(key)
+          ? `<td><span class="badge badge-${key}">${v}</span></td>`
+          : `<td>${v}</td>`;
+      }).join('')}</tr>`;
+    });
+    html += `</tbody></table></div>`;
+  }
+
+  // Chart
+  const isChart = ['bar', 'pie', 'line'].includes(parsed.vizType);
+  if (isChart && parsed.chartLabels?.length && parsed.chartDatasets?.length) {
+    const isHoriz = parsed.vizType === 'bar' && parsed.chartLabels.length > 5;
+    const chartH = parsed.vizType === 'pie'
+      ? 300
+      : Math.max(280, isHoriz ? parsed.chartLabels.length * 46 + 80 : 300);
+
+    // Legend
+    let legend = '<div class="legend-box">';
+    if (parsed.vizType === 'pie') {
+      const colors = parsed.chartDatasets[0]?.backgroundColor || [];
+      parsed.chartLabels.forEach((l, i) => {
+        const c = Array.isArray(colors) ? colors[i % colors.length] : colors;
+        legend += `<span class="legend-item"><span class="legend-dot" style="background:${c}"></span>${l}</span>`;
+      });
+    } else {
+      parsed.chartDatasets.forEach(ds => {
+        const c = Array.isArray(ds.backgroundColor) ? ds.backgroundColor[0] : (ds.backgroundColor || '#378ADD');
+        legend += `<span class="legend-item"><span class="legend-dot" style="background:${c}"></span>${ds.label || ''}</span>`;
+      });
+    }
+    legend += '</div>';
+
+    html += `<p class="chart-title">${parsed.vizTitle || ''}</p>${legend}`;
+    html += `<div class="chart-wrap" style="height:${chartH}px;">
+      <canvas id="result-chart" role="img" aria-label="${parsed.vizTitle || 'Chart'}"></canvas>
+    </div>`;
+  }
+
+  html += `</div>`;
+  area.innerHTML = html;
+
+  // Draw chart after DOM update
+  if (isChart && parsed.chartLabels?.length && parsed.chartDatasets?.length) {
+    const ctx = document.getElementById('result-chart');
+    if (!ctx) return;
+
+    const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+    const isHoriz = parsed.vizType === 'bar' && parsed.chartLabels.length > 5;
+    const gridColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
+    const tickColor = isDark ? '#a0a09a' : '#6b6b67';
+
+    const datasets = parsed.chartDatasets.map(ds => ({
+      ...ds,
+      borderRadius: parsed.vizType === 'bar' ? 5 : 0,
+      borderWidth: parsed.vizType === 'pie' ? 2 : 0,
+      borderColor: isDark ? '#1c1c1a' : '#ffffff',
+      hoverOffset: parsed.vizType === 'pie' ? 8 : 0,
+      tension: parsed.vizType === 'line' ? 0.35 : 0,
+      fill: parsed.vizType === 'line' ? false : undefined,
+    }));
+
+    currentChart = new Chart(ctx, {
+      type: isHoriz ? 'bar' : parsed.vizType,
+      data: { labels: parsed.chartLabels, datasets },
+      options: {
+        indexAxis: isHoriz ? 'y' : 'x',
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 350, easing: 'easeOutQuart' },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: c => {
+                const v = c.parsed?.y ?? c.parsed?.x ?? c.raw;
+                const formatted = typeof v === 'number' ? v.toLocaleString() : v;
+                return ` ${c.dataset.label || c.label}: ${formatted}`;
+              }
+            }
+          }
+        },
+        scales: parsed.vizType === 'pie' ? {} : {
+          x: {
+            grid: { color: gridColor },
+            ticks: { color: tickColor, font: { size: 12 }, autoSkip: false, maxRotation: isHoriz ? 0 : 40 }
+          },
+          y: {
+            grid: { color: gridColor },
+            ticks: { color: tickColor, font: { size: 12 } }
+          }
+        }
+      }
+    });
+  }
+}
+</script>
+</body>
+</html>
